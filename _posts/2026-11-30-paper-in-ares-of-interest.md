@@ -1,13 +1,12 @@
 ---
 layout: post
-title: "피싱 훈련, 정말 효과가 있을까? - Understanding the Efficacy of Phishing Training in Practice"
+title: "피싱 훈련, 정말 효과가 있을까?"
 date: 2026-11-30 17:00:00 +0900
 categories: [블로그/기술문서]
 tags: [보안, 논문리뷰, IEEE S&P, 피싱, 보안인식교육, Usable Security]
 ---
 
-# 피싱 훈련, 정말 효과가 있을까?
-## Understanding the Efficacy of Phishing Training in Practice (IEEE S&P 2025)
+# Understanding the Efficacy of Phishing Training in Practice (IEEE S&P 2025)
 
 ## 논문 정보
 
