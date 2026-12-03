@@ -30,7 +30,7 @@ tags: [Go, SafeShare, Vercel, Vercel Blob, JavaScript, 웹 개발, 파일 업로
 
 GitHub: https://github.com/pms0602/safeshare
 
-![실제 SafeShare 화면](/assets/images/golang/golang1.png)
+![실제 SafeShare 화면](/assets/images/golang/golang.png)
 
 
 ### 서비스 이용 안내
