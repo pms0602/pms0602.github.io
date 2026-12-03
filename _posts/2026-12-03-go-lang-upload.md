@@ -30,13 +30,14 @@ tags: [Go, SafeShare, Vercel, Vercel Blob, JavaScript, 웹 개발, 파일 업로
 
 GitHub: https://github.com/pms0602/safeshare
 
-![실제 SafeShare 화면](/assets/images/golang/golang1.jpg)
+![실제 SafeShare 화면](/assets/images/golang/golang1.png)
+
 
 ### 서비스 이용 안내
 
 SafeShare는 파일 업로드 시 공용 API Key 인증이 필요합니다.
 
-공용 API Key가 필요한 경우 **개인적으로 연락해 주시면 발급해 드리겠습니다.**
+공용 API Key가 필요한 경우 **개인적으로 연락해 주시면 전송해 드리겠습니다.**
 
 API Key 없이도 기존에 발급된 공유 링크를 통한 파일 다운로드는 가능합니다.
 
