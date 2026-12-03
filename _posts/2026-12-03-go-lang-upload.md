@@ -26,9 +26,9 @@ tags: [Go, SafeShare, Vercel, Vercel Blob, JavaScript, 웹 개발, 파일 업로
 - 공용 API Key를 통한 업로드 인증
 - Vercel을 이용한 실제 서비스 배포
 
-최종 서비스: https://safesharing.vercel.app/
+최종 서비스: [SafeShare 서비스](https://safesharing.vercel.app/)
 
-GitHub: https://github.com/pms0602/safeshare
+GitHub: [GitHub 저장소](https://github.com/pms0602/safeshare)
 
 ![실제 SafeShare 화면](/assets/images/golang/golang.png)
 
