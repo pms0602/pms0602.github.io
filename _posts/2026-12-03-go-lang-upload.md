@@ -1,130 +1,115 @@
 ---
-title: "SafeShare - Go"
-date: 2026-12-03 22:30:00 +0900
+layout: post
+title: "SafeShare - Go로 파일 공유 서비스를 만들고 배포하기"
+date: 2026-12-04 01:30:00 +0900
 categories: [개발]
-tags: [Go, Backend, Web, HTTP, File Upload, Security, SafeShare]
+tags: [Go, SafeShare, Vercel, Vercel Blob, JavaScript, 웹 개발, 파일 업로드, 배포]
 ---
-
-# 파일 공유 웹 서비스 만들기
 
 ## 1. 프로젝트 소개
 
-이번 프로젝트에서는 Go 언어를 학습하고, 이를 활용해 파일을 업로드하고 공유할 수 있는 웹 서비스를 직접 구현했다.
+이번 프로젝트에서는 Go를 활용해 파일 업로드 및 공유 서비스를 개발했다.
 
-단순히 파일을 서버에 저장하는 기능을 만드는 것에서 끝나는 것이 아니라, 사용자가 파일을 업로드하면 고유한 식별자를 생성하고, 해당 식별자를 기반으로 다른 사람도 파일을 다운로드할 수 있는 공유 링크를 제공하는 것을 목표로 했다.
+프로젝트 이름은 **SafeShare**로, 사용자가 파일을 업로드하면 공유 링크를 생성하고 해당 링크를 통해 다른 사람도 파일을 다운로드할 수 있는 서비스다.
 
-프로젝트 이름은 **SafeShare**로 정했다.
+처음에는 Go의 HTTP 서버와 파일 시스템을 활용해 간단한 파일 업로드·다운로드 기능을 구현하는 것부터 시작했다.
 
-### 주요 목표
+하지만 개발을 진행하면서 단순히 로컬에서 동작하는 프로그램을 만드는 것과 실제 인터넷에서 사용할 수 있는 서비스를 배포하는 것은 꽤 다르다는 사실을 알게 됐다.
 
-- Go 표준 라이브러리를 활용한 HTTP 서버 구축
-- 파일 업로드 및 다운로드 기능 구현
-- 파일 크기, 확장자, MIME 타입 검증
-- 서버에서 안전한 파일명 생성 및 저장
-- 공유 링크 생성
-- HTML, CSS, JavaScript를 이용한 웹 UI 구현
-- curl을 이용한 API 테스트
+특히 Vercel에 배포하면서 파일 저장 방식, 서버리스 환경의 요청 크기 제한, 인증 키 관리 등 여러 문제를 해결해야 했다.
 
-## 2. 개발 환경 및 기술 스택
+**프로젝트 목표**
+- Go 기반 파일 업로드 및 다운로드 API 구현
+- 파일 공유 링크 생성
+- 허용된 파일 형식만 업로드
+- 최대 파일 크기 10MB 제한
+- 공용 API Key를 통한 업로드 인증
+- Vercel을 이용한 실제 서비스 배포
 
-| 구분 | 사용 기술 |
+최종 서비스: https://safesharing.vercel.app/
+
+GitHub: https://github.com/pms0602/safeshare
+
+![실제 SafeShare 화면](/assets/images/golang/golang1.jpg)
+
+### 서비스 이용 안내
+
+SafeShare는 파일 업로드 시 공용 API Key 인증이 필요합니다.
+
+공용 API Key가 필요한 경우 **개인적으로 연락해 주시면 발급해 드리겠습니다.**
+
+API Key 없이도 기존에 발급된 공유 링크를 통한 파일 다운로드는 가능합니다.
+
+## 2. 개발 환경 및 프로젝트 구조
+
+개발은 Windows 환경에서 진행했으며, VS Code와 PowerShell을 사용했다.
+
+주요 기술은 다음과 같다.
+
+| 기술 | 사용 목적 |
 |---|---|
-| Backend | Go |
-| HTTP Server | Go net/http |
-| Frontend | HTML, CSS, JavaScript |
-| 데이터 전송 | HTTP, JSON, multipart/form-data |
-| API 테스트 | curl |
-| 개발 환경 | Windows, VS Code |
-| 버전 관리 | Git, GitHub |
+| Go | 백엔드 서버 및 API 개발 |
+| HTML/CSS | 웹 페이지 구성 |
+| JavaScript | 파일 선택 및 업로드 처리 |
+| Vercel | 서비스 배포 |
+| Vercel Blob | 업로드 파일 저장 |
+| GitHub | 소스 코드 관리 |
+| curl | HTTP API 테스트 |
 
-이번 프로젝트에서는 별도의 웹 프레임워크를 사용하지 않고 Go의 표준 라이브러리인 `net/http`를 중심으로 개발했다.
-
-프레임워크가 제공하는 기능에 의존하기보다는 HTTP 요청과 응답, 라우팅, 파일 처리 과정을 직접 구현하면서 백엔드의 기본적인 동작 원리를 이해하고자 했다.
-
-## 3. 프로젝트 구조
-
-프로젝트는 기능별 책임을 분리하는 방식으로 구성했다.
+초기 프로젝트 구조는 다음과 같이 구성했다.
 
 ```text
 safeshare/
 ├── cmd/
 │   └── server/
 │       └── main.go
-│
-├── data/
-│   └── uploads/
-│
 ├── internal/
 │   ├── handler/
 │   │   ├── upload.go
 │   │   └── download.go
-│   │
 │   ├── service/
 │   │   └── upload.go
-│   │
 │   └── storage/
-│
 ├── web/
 │   ├── static/
-│   │   ├── style.css
-│   │   └── app.js
-│   │
-│   └── templates/
-│       └── index.html
-│
-├── go.mod
-└── README.md
+│   │   ├── app.js
+│   │   └── style.css
+│   ├── templates/
+│   │   └── index.html
+│   └── embed.go
+├── data/
+│   └── uploads/
+└── go.mod
 ```
 
-각 디렉터리의 역할은 다음과 같다.
+백엔드와 프론트엔드를 분리하고, 파일 업로드 및 다운로드 처리를 각각의 핸들러에서 담당하도록 구성했다.
 
-- `cmd/server`: 서버 실행 및 HTTP 라우팅 설정
-- `internal/handler`: HTTP 요청을 처리하는 핸들러
-- `internal/service`: 파일 검증 및 저장 등 핵심 로직
-- `internal/storage`: 추후 저장소 관련 기능 확장을 위한 공간
-- `data/uploads`: 업로드된 파일 저장
-- `web/templates`: HTML 템플릿
-- `web/static`: CSS와 JavaScript 파일
+이후 Vercel Blob 연동을 위해 `api/` 디렉터리와 Node.js 기반의 업로드 처리 코드를 추가했다.
 
-특히 업로드 파일을 웹 정적 파일 디렉터리와 분리했다. 사용자가 업로드한 파일이 정적 파일 경로를 통해 직접 노출되지 않도록 하고, 다운로드 요청은 별도의 핸들러를 거치도록 설계했다.
+---
 
-## 4. Go HTTP 서버 구현
+## 3. Go 백엔드 구현
 
-가장 먼저 Go의 `net/http` 패키지를 이용해 HTTP 서버를 구축했다.
+가장 먼저 Go의 HTTP 서버를 활용해 파일 업로드 기능을 구현했다.
 
-```go
-func main() {
-    mux := http.NewServeMux()
+파일을 업로드하면 서버에서 파일을 전달받고, 저장할 파일 이름을 별도로 생성해 저장하는 방식이다.
 
-    mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
-        if r.Method != http.MethodGet {
-            http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
-            return
-        }
+기본적으로 다음 기능을 구현했다.
 
-        w.Header().Set("Content-Type", "application/json")
+- HTTP 서버 실행
+- `/api/health`를 통한 서버 상태 확인
+- `/api/upload`를 통한 파일 업로드
+- `/download/{id}`를 통한 파일 다운로드
+- 파일 크기 및 확장자 검사
+- 파일 ID를 통한 다운로드 경로 관리
 
-        json.NewEncoder(w).Encode(map[string]string{
-            "status":  "ok",
-            "service": "SafeShare",
-        })
-    })
+서버가 정상적으로 실행되는지 확인하기 위해 다음과 같은 요청을 사용했다.
 
-    log.Println("SafeShare server started at http://localhost:8080")
-
-    if err := http.ListenAndServe(":8080", mux); err != nil {
-        log.Fatal(err)
-    }
-}
+```powershell
+curl.exe http://localhost:8080/api/health
 ```
 
-`http.NewServeMux()`를 통해 URL 경로별 핸들러를 등록하고, `http.ListenAndServe()`로 8080 포트에서 서버를 실행하도록 했다.
-
-서버 상태를 확인할 수 있는 API도 추가했다.
-
-**GET /api/health**
-
-응답:
+정상적으로 실행되면 다음과 같은 응답을 받을 수 있었다.
 
 ```json
 {
@@ -133,440 +118,481 @@ func main() {
 }
 ```
 
-이를 통해 서버가 정상적으로 실행되고 있는지 간단하게 확인할 수 있도록 했다.
+파일 업로드 테스트는 다음과 같이 진행했다.
 
-## 5. 파일 업로드 기능 구현
-
-다음으로 가장 핵심적인 기능인 파일 업로드를 구현했다.
-
-파일 업로드는 HTTP의 `multipart/form-data` 형식을 이용했다.
-
-사용자가 파일을 전송하면 핸들러가 요청을 받아 파일을 읽고, 서비스 계층에서 검증한 뒤 서버의 저장 공간에 기록하는 구조다.
-
-### 5-1. 파일 업로드 제한
-
-초기 보안 정책은 다음과 같이 설정했다.
-
-| 항목 | 정책 |
-|---|---|
-| 최대 파일 크기 | 10MB |
-| 허용 확장자 | txt, pdf, png, jpg, jpeg |
-| MIME 검사 | http.DetectContentType |
-| 저장 파일명 | 서버에서 무작위 생성 |
-| 저장 위치 | data/uploads |
-
-파일 확장자만 검사하는 방식은 충분하지 않다.
-
-예를 들어 실행 파일의 이름을 `.txt`로 변경하더라도 실제 파일 내용은 실행 파일일 수 있기 때문이다.
-
-따라서 확장자와 파일 내용을 함께 검사하도록 구현했다.
-
-### 5-2. 파일 확장자 검사
-
-```go
-var allowedTypes = map[string]string{
-    ".txt":  "text/plain",
-    ".pdf":  "application/pdf",
-    ".png":  "image/png",
-    ".jpg":  "image/jpeg",
-    ".jpeg": "image/jpeg",
-}
+```powershell
+curl.exe -i -X POST `
+  -F "file=@sample.txt" `
+  http://localhost:8080/api/upload
 ```
 
-허용된 확장자와 기대 MIME 타입을 미리 정의했다.
+처음에는 로컬 파일 시스템에 업로드 파일을 저장하는 방식으로 구현했다.
 
-```go
-ext := strings.ToLower(filepath.Ext(originalName))
+하지만 이 방식은 이후 배포 단계에서 문제가 됐다.
 
-expectedMIME, ok := allowedTypes[ext]
-if !ok {
-    return nil, errors.New("unsupported file extension")
-}
-```
+---
 
-사용자가 업로드한 파일의 확장자를 확인하고 허용 목록에 없는 파일은 거부하도록 했다.
+## 4. Vercel 배포 과정에서 발생한 문제
 
-### 5-3. 파일 크기 제한 및 MIME 검사
+Go 서버가 로컬에서 정상적으로 작동하는 것을 확인한 뒤 Vercel 배포를 시도했다.
 
-```go
-const MaxFileSize = 10 << 20
-```
+그런데 로컬 환경과 Vercel의 실행 환경에는 중요한 차이가 있었다.
 
-`10 << 20`은 10MB를 바이트 단위로 표현한 값이다.
+로컬에서는 서버가 실행되는 동안 파일 시스템에 파일을 저장할 수 있지만, Vercel의 서버리스 환경에서는 로컬 파일 시스템을 영구 저장소처럼 사용할 수 없다.
 
-파일을 읽을 때도 제한을 적용했다.
+즉, 파일이 업로드되더라도 서버리스 함수의 로컬 저장 공간에만 의존하면 안정적인 파일 공유 서비스를 운영하기 어렵다.
 
-```go
-data, err := io.ReadAll(io.LimitReader(file, MaxFileSize+1))
-if err != nil {
-    return nil, err
-}
+이 문제를 해결하기 위해 외부 파일 저장소를 사용하기로 했다.
 
-if len(data) > MaxFileSize {
-    return nil, errors.New("file size exceeds 10MB")
-}
-```
+### Vercel Blob 도입
 
-이후 파일의 실제 내용을 바탕으로 MIME 타입을 추정했다.
+최종적으로 Vercel Blob을 파일 저장소로 선택했다.
 
-```go
-detectedMIME := http.DetectContentType(data)
-
-if !strings.HasPrefix(detectedMIME, expectedMIME) {
-    return nil, errors.New("file content does not match extension")
-}
-```
-
-`http.DetectContentType()`은 파일의 앞부분을 기반으로 MIME 타입을 추정하는 Go 표준 라이브러리 기능이다.
-
-다만 MIME 검사는 파일의 악성 여부를 완벽하게 판별하는 기능은 아니다. 실제 운영 환경에서는 추가적인 파일 검사와 보안 정책이 필요하다.
-
-### 5-4. 무작위 파일명 생성
-
-사용자가 업로드한 파일명을 서버의 실제 저장 경로로 직접 사용하지 않도록 했다.
-
-```go
-randomBytes := make([]byte, 16)
-
-if _, err := rand.Read(randomBytes); err != nil {
-    return nil, err
-}
-
-id := hex.EncodeToString(randomBytes)
-storageName := id + ext
-```
-
-`crypto/rand`를 이용해 16바이트의 난수를 생성하고 이를 16진수 문자열로 변환했다.
-
-이렇게 생성된 ID는 32자리의 16진수 문자열이다.
-
-예를 들어 다음과 같은 형태다.
+기존에는 다음과 같은 구조였다.
 
 ```text
-69c4af2bc819799a6d3791ee6cc1556d
+사용자
+  ↓
+Go 서버
+  ↓
+로컬 파일 시스템
 ```
 
-최종적으로 서버는 다음과 같이 파일을 저장한다.
+변경한 구조는 다음과 같다.
 
 ```text
-data/uploads/
-└── 69c4af2bc819799a6d3791ee6cc1556d.txt
+사용자
+  ↓
+웹 브라우저
+  ↓
+Vercel API
+  ↓
+API Key 검증 및 업로드 토큰 발급
+  ↓
+Vercel Blob
+  ↓
+공유 및 다운로드 링크 생성
 ```
 
-원본 파일명과 실제 저장 파일명을 분리해 사용자 입력에 의한 경로 조작 위험을 줄였다.
+브라우저가 Vercel Blob에 직접 파일을 업로드할 수 있도록 구성했다.
 
-파일 생성 시에는 파일 권한도 제한했다.
+이 과정에서 `@vercel/blob` 패키지를 사용했다.
 
-```go
-os.WriteFile(storagePath, data, 0600)
+```powershell
+npm install @vercel/blob
 ```
 
-## 6. 파일 업로드 API 구현
+이후 `api/upload.mjs`에서 업로드 토큰 발급과 인증을 처리하도록 구성했다.
 
-파일 업로드 요청을 처리하는 핸들러를 별도로 작성했다.
+### 또 다른 문제: Vercel 요청 크기 제한
 
-**POST /api/upload**
+기존처럼 서버가 파일을 직접 전달받는 방식은 Vercel 서버리스 함수의 요청 본문 크기 제한에도 영향을 받는다.
 
-```go
-func UploadHandler(w http.ResponseWriter, r *http.Request) {
-    if r.Method != http.MethodPost {
-        http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
-        return
-    }
+Vercel에서 일반적인 함수 요청 본문에는 4.5MB 제한이 있기 때문에 10MB 파일 업로드를 기존 방식으로 처리하기 어려웠다.
 
-    r.Body = http.MaxBytesReader(w, r.Body, service.MaxFileSize+1024*1024)
+이를 해결하기 위해 Vercel Blob의 클라이언트 직접 업로드 방식을 적용했다.
 
-    if err := r.ParseMultipartForm(service.MaxFileSize); err != nil {
-        http.Error(w, "Invalid upload request or file too large", http.StatusBadRequest)
-        return
-    }
+이렇게 하면 파일 자체를 일반적인 서버리스 함수 요청 본문으로 전달하는 대신, 서버에서 업로드 권한을 확인하고 브라우저가 Blob에 직접 업로드하게 된다.
 
-    file, header, err := r.FormFile("file")
-    if err != nil {
-        http.Error(w, "File is required", http.StatusBadRequest)
-        return
-    }
-    defer file.Close()
+---
 
-    result, err := service.SaveFile(file, header.Filename)
-    if err != nil {
-        http.Error(w, err.Error(), http.StatusBadRequest)
-        return
-    }
+## 5. API Key 인증 및 파일 검증
 
-    w.Header().Set("Content-Type", "application/json")
-    w.WriteHeader(http.StatusCreated)
+파일 업로드를 누구나 자유롭게 요청할 수 있도록 두는 대신, 공용 API Key를 입력해야 업로드할 수 있도록 구성했다.
 
-    json.NewEncoder(w).Encode(result)
+다만 다운로드는 별도의 인증 없이 공유 링크를 가진 사람이 접근할 수 있도록 유지했다.
+
+### 환경변수 관리
+
+인증 키를 소스 코드에 직접 작성하지 않고 Vercel 환경변수로 관리했다.
+
+사용한 환경변수 이름은 다음과 같다.
+
+```text
+SAFESHARE_UPLOAD_KEY
+```
+
+Production, Preview, Development 환경에 각각 설정했다.
+
+또한 `.env*`, `upload-key.txt`, `.vercel`, `node_modules/` 등을 `.gitignore`에 추가해 인증 정보와 불필요한 파일이 GitHub에 올라가지 않도록 했다.
+
+### API Key 비교
+
+인증 키를 비교할 때는 Node.js의 `timingSafeEqual`을 사용했다.
+
+```javascript
+import { timingSafeEqual } from "node:crypto";
+
+function isValidApiKey(inputKey, savedKey) {
+    if (!inputKey || !savedKey) return false;
+
+    const input = Buffer.from(inputKey);
+    const saved = Buffer.from(savedKey);
+
+    if (input.length !== saved.length) return false;
+
+    return timingSafeEqual(input, saved);
 }
 ```
 
-여기서 `http.MaxBytesReader()`를 이용해 HTTP 요청 본문 크기도 제한했다.
+이를 통해 일반적인 문자열 비교 대신 일정한 시간 특성을 갖는 비교 방식을 사용했다.
 
-핸들러는 요청을 받아 서비스 계층에 전달하고, 서비스는 실제 파일 검증과 저장을 담당한다.
+### 파일 크기 제한
 
-이렇게 역할을 분리하면 추후 데이터베이스나 다른 저장소를 연결할 때도 구조를 확장하기 편리하다.
+최대 파일 크기는 10MB로 설정했다.
 
-## 7. 파일 다운로드 및 공유 링크 구현
-
-파일 업로드 이후에는 다른 사람이 파일을 받을 수 있도록 다운로드 기능을 구현했다.
-
-**GET /download/{id}**
-
-파일 ID를 기반으로 저장된 파일을 검색하고, 해당 파일을 다운로드할 수 있도록 했다.
-
-```go
-func FindFile(id string) (string, error) {
-    storageDir := filepath.Join("data", "uploads")
-
-    for ext := range allowedTypes {
-        filePath := filepath.Join(storageDir, id+ext)
-
-        info, err := os.Stat(filePath)
-        if err == nil && info.Mode().IsRegular() {
-            return filePath, nil
-        }
-    }
-
-    return "", errors.New("file not found")
-}
+```javascript
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 ```
 
-다운로드 요청에서는 ID의 형식도 검사했다.
+Vercel Blob 업로드 토큰 발급 옵션에도 제한을 적용했다.
 
-```go
-var validID = regexp.MustCompile(`^[a-f0-9]{32}$`)
+```javascript
+return {
+    allowedContentTypes,
+    maximumSizeInBytes: MAX_FILE_SIZE,
+    addRandomSuffix: true,
+};
 ```
 
-이렇게 하면 파일 경로에 임의의 문자열을 전달하는 것을 방지하고, 서버가 생성한 ID 형식만 허용할 수 있다.
+### 허용 파일 형식
 
-파일을 응답하는 부분은 다음과 같다.
+다음 확장자만 허용하도록 구성했다.
 
-```go
-w.Header().Set("X-Content-Type-Options", "nosniff")
-w.Header().Set(
-    "Content-Disposition",
-    "attachment; filename=\""+filepath.Base(filePath)+"\"",
-)
-
-http.ServeFile(w, r, filePath)
+```javascript
+const allowedExtensions = [
+    ".txt",
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+];
 ```
 
-`Content-Disposition`은 브라우저가 파일을 첨부파일로 다운로드하도록 설정한다.
+MIME 타입도 별도로 제한했다.
 
-또한 `X-Content-Type-Options: nosniff` 헤더를 추가해 브라우저의 MIME 타입 추측을 제한했다.
+```javascript
+const allowedContentTypes = [
+    "text/plain",
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+];
+```
 
-현재는 무작위 ID 자체를 공유 식별자로 사용하고 있다. 따라서 해당 ID를 알고 있는 사람은 파일을 다운로드할 수 있지만, 링크 만료나 별도의 사용자 인증은 아직 구현하지 않았다.
+브라우저에서 먼저 파일을 검사하고, 서버에서도 업로드 토큰 발급 전에 확장자를 검사하도록 구성했다.
 
-## 8. 웹 UI 구현
+---
 
-백엔드 기능을 구현한 다음 일반 사용자도 쉽게 이용할 수 있도록 웹 UI를 추가했다.
+## 6. 프론트엔드 구현
 
-HTML, CSS, JavaScript를 사용해 별도의 프론트엔드 프레임워크 없이 구현했다.
+사용자가 복잡한 명령어를 입력하지 않고 웹 페이지에서 파일을 업로드할 수 있도록 UI를 구현했다.
 
-### 주요 화면 구성
+주요 기능은 다음과 같다.
 
-- 파일 드래그 앤 드롭
 - 파일 선택
-- 파일명과 크기 표시
+- 드래그 앤 드롭
+- 파일 크기 및 확장자 검사
 - 업로드 진행률 표시
-- 업로드 완료 안내
-- 공유 링크 표시
+- 업로드 완료 후 공유 링크 표시
 - 링크 복사
 - 다운로드 링크 제공
 
-HTML은 `web/templates/index.html`, CSS는 `web/static/style.css`, JavaScript는 `web/static/app.js`에 작성했다.
+업로드 영역의 아이콘은 화살표 대신 문서 모양으로 구성했다.
 
-### 8-1. 파일 선택 및 검증
+사용자가 파일을 선택하면 JavaScript에서 파일 정보를 검사하고, 업로드가 시작되면 진행률을 표시하도록 했다.
 
-JavaScript에서도 사용자가 잘못된 파일을 선택하지 않도록 확장자와 크기를 확인했다.
+또한 업로드 API Key를 입력하는 필드를 추가했다.
 
-```javascript
-const allowedExtensions = [".txt", ".pdf", ".png", ".jpg", ".jpeg"];
-const maxFileSize = 10 * 1024 * 1024;
+업로드가 완료되면 입력했던 키를 화면에서 비우도록 처리했다.
+
+### JavaScript 번들링
+
+Vercel Blob 클라이언트 패키지를 브라우저에서 사용할 수 있도록 esbuild를 활용했다.
+
+```powershell
+npx esbuild .\web\static\app-entry.js `
+  --bundle `
+  --format=iife `
+  --outfile=.\web\static\app.js
 ```
 
-브라우저에서 먼저 검사하면 잘못된 요청을 서버에 보내기 전에 사용자에게 안내할 수 있다.
+여기서 `app-entry.js`는 원본 소스 코드이고, `app.js`는 브라우저에서 사용할 수 있도록 번들링한 파일이다.
 
-다만 클라이언트 측 검사는 우회할 수 있으므로 실제 보안 검증은 반드시 서버에서도 수행해야 한다.
+---
 
-### 8-2. 업로드 진행률 표시
+## 7. 개발 과정에서 겪은 시행착오
 
-파일 업로드에는 `XMLHttpRequest`를 이용했다.
+이번 프로젝트에서 가장 많은 시간을 사용한 부분은 기능 구현 자체보다 배포 환경에 맞게 문제를 해결하는 과정이었다.
 
-```javascript
-xhr.open("POST", "/api/upload");
+### ① Vercel Blob 토큰을 로컬에서 찾을 수 없었던 문제
 
-xhr.upload.addEventListener("progress", (event) => {
-    if (event.lengthComputable) {
-        const percent = Math.round(
-            (event.loaded / event.total) * 100
-        );
+처음에는 로컬에서도 `vercel dev`로 API를 실행해 테스트하려고 했다.
 
-        progressBar.style.width = percent + "%";
-        progressText.textContent = percent + "%";
-    }
-});
+그런데 다음과 같은 오류가 발생했다.
+
+```text
+Vercel Blob: No read-write token found.
+Either configure the BLOB_READ_WRITE_TOKEN environment variable,
+or pass a token option to your calls.
 ```
 
-업로드 이벤트를 통해 전송된 데이터의 양을 확인하고 진행률을 화면에 표시했다.
+Vercel 환경변수를 로컬로 가져오기 위해 `vercel env pull`도 실행했다.
 
-### 8-3. 공유 링크 생성 및 복사
+하지만 Blob 토큰과 같은 민감한 값은 로컬 파일에 실제 값 대신 민감정보 대체 문자열로 표시됐다.
 
-서버에서 업로드가 성공하면 JSON 응답을 반환한다.
+이 때문에 로컬에서는 Blob 업로드 테스트를 진행할 수 없었다.
+
+결국 Vercel Preview 환경에 배포해 실제 Blob 토큰이 연결된 상태에서 테스트하는 방식으로 진행했다.
+
+### ② Vercel API가 응답하지 않는 문제
+
+처음에는 `/api/upload`에 요청했을 때 응답이 제대로 돌아오지 않는 문제가 있었다.
+
+API 함수의 요청 처리 방식을 수정한 뒤 다시 배포했고, 이후 GET 요청에서 다음 응답을 확인했다.
 
 ```json
 {
-  "id": "69c4af2bc819799a6d3791ee6cc1556d",
-  "filename": "sample.txt",
-  "size": 18,
-  "share_url": "/download/69c4af2bc819799a6d3791ee6cc1556d"
+  "error": "Method Not Allowed"
 }
 ```
 
-JavaScript에서는 이 응답을 이용해 현재 웹사이트의 주소와 공유 경로를 결합했다.
+이 응답은 GET 요청을 허용하지 않도록 의도한 동작이었다.
 
-```javascript
-const result = JSON.parse(xhr.responseText);
-const url = new URL(result.share_url, window.location.origin);
+즉, API가 정상적으로 요청을 처리하고 있다는 것을 확인할 수 있었다.
 
-shareLink.value = url.href;
-downloadLink.href = url.href;
+### ③ 잘못된 JSON 요청
+
+Vercel Blob 클라이언트 업로드는 단순한 빈 JSON 요청으로 테스트할 수 없었다.
+
+처음에는 `{}`를 전달했는데 다음 오류가 발생했다.
+
+```json
+{
+  "error": "Vercel Blob: Invalid event type"
+}
 ```
 
-최종적으로 사용자는 공유 링크를 복사해 다른 사람에게 전달할 수 있다.
+Blob 클라이언트가 사용하는 이벤트 형식에 맞춰 요청을 만들어야 했다.
 
-## 9. 실제 동작 테스트
+확인한 이벤트 구조는 다음과 같았다.
 
-기능 구현 후 PowerShell에서 실제 업로드와 다운로드를 테스트했다.
-
-### 9-1. 테스트 파일 생성
-
-```powershell
-Set-Content -Path .\sample.txt -Value "Hello SafeShare!"
+```json
+{
+  "type": "blob.generate-client-token",
+  "payload": {
+    "pathname": "test.txt",
+    "multipart": false,
+    "clientPayload": "API_KEY"
+  }
+}
 ```
 
-### 9-2. curl을 이용한 파일 업로드
+이 요청을 통해 서버의 토큰 발급 과정을 직접 테스트할 수 있었다.
 
-```powershell
-curl.exe -i -X POST -F "file=@sample.txt" http://localhost:8080/api/upload
-```
+### ④ PowerShell에서 JSON 전달이 제대로 되지 않는 문제
 
-실제 응답:
+처음에는 PowerShell 변수에 JSON을 저장한 뒤 Vercel CLI의 `-d` 옵션으로 직접 전달했다.
+
+하지만 따옴표 처리 문제로 JSON 파싱 오류가 발생했다.
 
 ```text
-HTTP/1.1 201 Created
-Content-Type: application/json
-
-{"id":"69c4af2bc819799a6d3791ee6cc1556d","filename":"sample.txt","size":18}
+Expected property name or '}' in JSON
 ```
 
-`201 Created` 응답을 통해 파일이 정상적으로 생성되었음을 확인했다.
-
-### 9-3. 서버 저장 확인
+이를 해결하기 위해 JSON을 임시 파일에 저장하고 파일을 전달하는 방식으로 변경했다.
 
 ```powershell
-Get-ChildItem .\data\uploads
+[System.IO.File]::WriteAllText(
+    "$PWD\test-request.json",
+    $body,
+    [System.Text.UTF8Encoding]::new($false)
+)
 ```
 
-실제 저장 결과:
-
-```text
-69c4af2bc819799a6d3791ee6cc1556d.txt
-```
-
-원본 파일명 대신 서버가 생성한 무작위 ID가 사용된 것을 확인할 수 있었다.
-
-### 9-4. 파일 다운로드 테스트
+이후 다음과 같이 요청했다.
 
 ```powershell
-curl.exe -o downloaded.txt http://localhost:8080/download/69c4af2bc819799a6d3791ee6cc1556d
+vercel curl https://safesharing-deeo3ugbn-soar-icarus.vercel.app/api/upload `
+    -X POST `
+    -H "Content-Type: application/json" `
+    -d "@test-request.json"
 ```
 
-다운로드한 파일의 내용 확인:
+UTF-8 BOM 없이 파일을 저장하고 JSON을 전달하자 파싱 오류가 해결됐다.
+
+### ⑤ API Key 인증 실패
+
+처음에는 서버에서 다음 응답이 반환됐다.
+
+```json
+{
+    "error": "Invalid API Key"
+}
+```
+
+이때는 요청 형식 자체는 정상적으로 전달됐지만 입력한 인증 키가 서버에 저장된 값과 일치하지 않았던 것이다.
+
+사이트에서 실제 업로드에 성공했던 키를 다시 입력해 테스트했고, 정상적으로 토큰을 발급받을 수 있었다.
+
+이 과정을 통해 단순히 API가 응답하는 것뿐만 아니라 인증 로직까지 실제로 확인할 수 있었다.
+
+### ⑥ Vercel Deployment Protection
+
+Preview 배포를 진행했을 때 Vercel의 Deployment Protection이 활성화되어 있었다.
+
+따라서 Preview URL에 일반적인 curl 요청을 보내면 인증이 필요한 상태였다.
+
+이때 Vercel CLI의 `vercel curl`을 활용했다.
 
 ```powershell
-Get-Content .\downloaded.txt
+vercel curl https://safesharing-deeo3ugbn-soar-icarus.vercel.app/api/upload
 ```
 
-결과:
+이 명령어는 프로젝트에 설정된 Deployment Protection 우회 정보를 사용해 테스트 요청을 보낼 수 있었다.
 
-```text
-Hello SafeShare!
+단, 이 방법으로 요청이 성공했다고 해서 해당 URL이 누구에게나 공개되어 있다는 뜻은 아니다.
+
+### ⑦ GitHub에 올릴 파일 정리
+
+마지막에는 GitHub에 올릴 파일을 정리하는 과정에서도 시행착오가 있었다.
+
+특히 업로드된 파일과 인증 키가 저장소에 포함되지 않도록 `.gitignore`를 수정했다.
+
+```gitignore
+.env
+.env*
+.vercel
+node_modules/
+upload-key.txt
+
+# Uploaded files
+data/uploads/*
+!data/uploads/.gitkeep
 ```
 
-다운로드 과정에서도 HTTP 200 응답과 원본 파일 크기가 일치하는 것을 확인했다.
+`data/uploads/` 안에 있는 실제 업로드 파일은 제외하고 `.gitkeep`만 유지하도록 했다.
 
-참고로 응답 헤더까지 별도로 확인하고 싶다면 다음과 같이 실행할 수 있다.
+또한 테스트용 `test-large.txt`, `test.exe`, 임시 API 파일인 `ping.mjs` 등을 정리했다.
+
+최종적으로 필요한 파일만 Git에 추가한 뒤 다음 명령어로 변경 사항을 검사했다.
 
 ```powershell
-curl.exe -D response-headers.txt -o downloaded.txt http://localhost:8080/download/69c4af2bc819799a6d3791ee6cc1556d
+git diff --cached --check
 ```
 
-### 9-5. 웹 브라우저 테스트
-
-마지막으로 Go 서버를 실행했다.
+아무런 출력이 없음을 확인한 후 커밋과 푸시를 진행했다.
 
 ```powershell
-go run ./cmd/server
+git commit -m "Add secure file uploads with Vercel Blob"
+git push origin main
 ```
 
-브라우저에서 다음 주소로 접속했다.
+---
 
-```text
-http://localhost:8080
-```
+## 8. 테스트 결과
 
-웹 화면에서 파일을 선택하고 업로드한 뒤, 생성된 공유 링크를 통해 다운로드하는 과정까지 확인했다.
+Preview 환경에서 기능을 테스트한 뒤 Production 배포까지 진행했다.
 
-이를 통해 백엔드 API뿐 아니라 실제 사용자 관점에서의 웹 서비스 흐름도 정상적으로 동작하는 것을 확인했다.
-
-![웹 브라우저 실제 화면](/assets/images/golang/golang1.png)
-
-## 10. 개발하면서 배운 점
-
-이번 프로젝트를 통해 단순히 Go 문법을 사용하는 것 이상으로 웹 백엔드가 동작하는 과정을 직접 경험할 수 있었다.
-
-**첫째, HTTP 요청과 응답의 구조를 이해했다.**
-
-GET과 POST의 차이, 상태 코드, JSON 응답, multipart/form-data 등의 개념을 실제 코드에 적용했다.
-
-**둘째, 파일 업로드에는 보안 처리가 중요하다는 것을 배웠다.**
-
-파일 확장자만 검사하는 것으로는 충분하지 않으며, 파일 크기 제한, MIME 타입 검사, 서버에서의 파일명 생성, 저장 경로 분리 등이 함께 고려되어야 한다는 점을 알게 되었다.
-
-**셋째, 백엔드와 프론트엔드의 연결 과정을 경험했다.**
-
-Go 서버에서 만든 API를 JavaScript의 XMLHttpRequest로 호출하고, 응답 데이터를 화면에 표시하는 과정을 구현했다.
-
-**넷째, curl을 이용한 API 테스트의 중요성을 배웠다.**
-
-브라우저를 사용하지 않고도 서버에 직접 요청을 보내고, 응답 상태와 데이터를 확인할 수 있었다.
-
-## 11. 향후 개발 계획
-
-현재 SafeShare는 기본적인 파일 업로드 및 공유 기능이 동작하는 초기 버전이다.
-
-실제 외부 사용자가 이용할 수 있는 서비스로 발전시키기 위해 다음 기능을 추가할 계획이다.
-
-| 구분 | 향후 개발 항목 |
+| 테스트 항목 | 결과 |
 |---|---|
-| 보안 | 파일 검증 강화, 요청 제한, 오류 처리 개선 |
-| 파일 관리 | 파일 목록, 파일 삭제 |
-| 공유 기능 | 링크 만료 기간, 다운로드 횟수 제한 |
-| 데이터 관리 | SQLite를 이용한 파일 메타데이터 저장 |
-| 사용자 기능 | 회원가입 및 로그인 |
-| 배포 | Linux 서버 또는 Raspberry Pi 배포 |
-| 네트워크 | 도메인 및 HTTPS 연결 |
+| 정상 파일 업로드 | 성공 |
+| 공유 링크 생성 | 성공 |
+| 다른 브라우저에서 다운로드 | 성공 |
+| 잘못된 API Key | 차단 확인 |
+| 허용되지 않은 `.exe` 파일 | 브라우저에서 차단 |
+| 서버 측 `.exe` 확장자 검사 | 차단 확인 |
+| 10MB 초과 파일 | 브라우저에서 차단 |
+| API Key를 통한 Blob 토큰 발급 | 성공 |
+| 서버 측 10MB 제한 | 코드 및 토큰 옵션 설정 확인 |
+| MIME 타입 제한 | 허용 목록 설정 확인 |
 
-특히 현재는 파일 메타데이터를 데이터베이스에 저장하지 않고 있으므로, 이후 SQLite를 연동해 파일 ID, 원본 파일명, 저장 경로, 생성 시간 등의 정보를 관리할 계획이다.
+여기서 구분해야 할 부분도 있다.
 
-또한 현재 개발 환경은 로컬 서버이기 때문에 다른 사람이 인터넷을 통해 접속하려면 실제 서버에 배포하고 네트워크 및 HTTPS 설정을 완료해야 한다.
+서버 측 확장자 검사는 잘못된 확장자를 직접 전달해 실제 차단되는 것까지 확인했다.
 
-## 마무리
+반면 서버 측 10MB 제한은 업로드 토큰 옵션에 설정된 것을 확인했지만, 실제로 10MB를 초과하는 파일을 Blob에 업로드해 차단되는지까지 검증하지는 않았다.
 
-SafeShare는 Go를 이용해 HTTP 서버부터 파일 업로드, 파일 검증, 저장, 다운로드, 웹 UI까지 직접 구현해 본 프로젝트다.
+MIME 타입 역시 허용 목록이 설정된 것은 확인했지만, 허용되지 않은 MIME 타입으로 실제 업로드를 시도해 차단되는지까지 테스트하지는 않았다.
 
-처음에는 간단한 파일 업로드 기능에서 시작했지만, 하나씩 기능을 추가하면서 실제 웹 서비스의 구조를 이해할 수 있었다.
+따라서 이 두 항목은 추가 검증이 필요한 상태다.
 
-앞으로도 보안과 안정성을 보완하고 실제 서버에 배포하는 과정을 진행하면서, 단순히 동작하는 프로그램을 넘어 실제로 사용할 수 있는 파일 공유 서비스로 발전시켜 나가고자 한다.
+---
+
+## 9. 최종 배포
+
+모든 주요 기능과 코드 정리를 마친 뒤 GitHub에 코드를 저장했다.
+
+이후 Vercel에서 Production 배포를 진행했다.
+
+```powershell
+vercel --prod
+```
+
+배포 결과는 다음과 같았다.
+
+```text
+Vercel CLI 68.5.0
+
+Inspect
+https://vercel.com/soar-icarus/safesharing/4q9TTCWDzRNCWrw8rF6Cip5LHFk4
+
+Production
+https://safesharing-kk9e0vhk8-soar-icarus.vercel.app
+
+Aliased
+https://safesharing.vercel.app
+
+Ready
+```
+
+마지막으로 Production API에 GET 요청을 보내 정상적으로 다음 응답을 받는 것까지 확인했다.
+
+```json
+{
+    "error": "Method Not Allowed"
+}
+```
+
+최종 서비스 주소는 다음과 같다.
+
+**https://safesharing.vercel.app/**
+
+---
+
+## 10. 프로젝트를 진행하며 배운 점
+
+이번 프로젝트를 진행하면서 가장 크게 느낀 점은 개발은 코드를 작성하는 것으로 끝나지 않는다는 것이다.
+
+처음에는 Go 서버에서 파일을 받고 로컬에 저장하는 간단한 구조였지만, 실제 배포를 진행하면서 서버리스 환경의 특성, 외부 저장소, 환경변수, 인증, API 요청 형식 등 고려해야 할 부분이 계속 늘어났다.
+
+특히 다음 내용을 직접 경험할 수 있었다.
+
+1. 로컬 환경과 배포 환경은 다르며, 배포 환경의 제약을 고려해 구조를 설계해야 한다.
+2. 서버리스 환경에서는 파일 저장소를 별도로 구성해야 한다.
+3. API Key와 같은 민감한 정보는 소스 코드에 직접 작성하지 않고 환경변수로 관리해야 한다.
+4. 브라우저에서 검증하는 것만으로는 충분하지 않으며 서버 측 검증도 필요하다.
+5. API를 테스트할 때 요청 형식과 인증 상태를 정확하게 구분해야 한다.
+6. GitHub에 코드를 올릴 때 실제 사용자 파일과 인증 정보가 포함되지 않도록 주의해야 한다.
+
+오류가 발생했을 때 무작정 코드를 수정하기보다 응답 메시지를 읽고, 어느 단계에서 문제가 발생했는지 하나씩 확인하는 과정도 중요했다.
+
+---
+
+## 11. 앞으로의 개선 방향
+
+현재 SafeShare는 파일 업로드, 공유 링크 생성, 다운로드, 업로드 인증 기능을 갖춘 첫 번째 배포 버전이다.
+
+앞으로는 다음 기능을 추가하거나 개선할 계획이다.
+
+- 업로드 파일 자동 만료 및 삭제
+- 업로드 횟수 제한 및 요청 제한
+- 악성 파일 검사
+- 파일별 다운로드 통계
+- 저장 공간 및 사용량 모니터링
+- 실제 서버 측 파일 크기 및 MIME 타입 차단 테스트
+- 사용자별 파일 관리 기능
+
+이번 프로젝트는 Go를 활용한 백엔드 개발에서 시작해 JavaScript와 외부 스토리지 서비스를 연동하고 실제 웹 서비스로 배포하는 과정까지 경험했다는 점에서 의미가 있었다.
+
+단순히 기능을 구현하는 것에서 끝나지 않고, 실제 서비스 환경에서 발생하는 문제를 해결하며 개발 경험을 넓힐 수 있었다.
