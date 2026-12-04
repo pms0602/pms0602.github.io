@@ -34,14 +34,13 @@ GitHub: [GitHub 저장소](https://github.com/pms0602/safeshare)
 
 ![실제 SafeShare 화면](/assets/images/golang/golang.png)
 
-
 ### 서비스 이용 안내
 
-SafeShare는 파일 업로드 시 공용 API Key 인증이 필요합니다.
+SafeShare는 파일 업로드 시 공용 API Key 인증이 필요하다.
 
 공용 API Key가 필요한 경우 **개인적으로 연락해 주시면 전송해 드리겠습니다.**
 
-API Key 없이도 기존에 발급된 공유 링크를 통한 파일 다운로드는 가능합니다.
+API Key 없이도 기존에 발급된 공유 링크를 통한 파일 다운로드는 가능하다.
 
 ## 2. 개발 환경 및 프로젝트 구조
 
@@ -53,28 +52,33 @@ API Key 없이도 기존에 발급된 공유 링크를 통한 파일 다운로�
 |---|---|
 | Go | 백엔드 서버 및 API 개발 |
 | HTML/CSS | 웹 페이지 구성 |
-| JavaScript | 파일 선택 및 업로드 처리 |
-| Vercel | 서비스 배포 |
+| JavaScript | 브라우저 파일 선택 및 업로드 처리 |
+| @vercel/blob/client | 브라우저에서 Vercel Blob으로 직접 업로드 |
+| esbuild | JavaScript 번들링 |
+| Vercel | 서비스 배포 및 서버리스 API 실행 |
 | Vercel Blob | 업로드 파일 저장 |
 | GitHub | 소스 코드 관리 |
-| curl | HTTP API 테스트 |
+| Node.js / npm | 개발 도구 및 패키지 관리 |
 
-초기 프로젝트 구조는 다음과 같이 구성했다.
+여기서 Node.js는 개발 과정에서 npm 패키지를 설치하고 esbuild를 실행하기 위한 도구로 사용했다. 최종 업로드 인증 API의 백엔드 실행 환경은 Go다.
+
+최종 프로젝트의 주요 구조는 다음과 같다.
 
 ```text
 safeshare/
+├── api/
+│   └── upload-go.go
 ├── cmd/
 │   └── server/
 │       └── main.go
 ├── internal/
-│   ├── handler/
-│   │   ├── upload.go
-│   │   └── download.go
-│   ├── service/
-│   │   └── upload.go
-│   └── storage/
+│   └── handler/
+│       ├── upload.go
+│       ├── download.go
+│       └── blob_upload.go
 ├── web/
 │   ├── static/
+│   │   ├── app-entry.js
 │   │   ├── app.js
 │   │   └── style.css
 │   ├── templates/
@@ -85,11 +89,9 @@ safeshare/
 └── go.mod
 ```
 
-백엔드와 프론트엔드를 분리하고, 파일 업로드 및 다운로드 처리를 각각의 핸들러에서 담당하도록 구성했다.
+`app-entry.js`는 프론트엔드 JavaScript 원본 코드이고, `app.js`는 브라우저에서 실행할 수 있도록 번들링한 파일이다.
 
-이후 Vercel Blob 연동을 위해 `api/` 디렉터리와 Node.js 기반의 업로드 처리 코드를 추가했다.
-
----
+백엔드 API는 Go로 구현했으며, 프론트엔드는 HTML, CSS, JavaScript로 구성했다.
 
 ## 3. Go 백엔드 구현
 
@@ -133,8 +135,6 @@ curl.exe -i -X POST `
 
 하지만 이 방식은 이후 배포 단계에서 문제가 됐다.
 
----
-
 ## 4. Vercel 배포 과정에서 발생한 문제
 
 Go 서버가 로컬에서 정상적으로 작동하는 것을 확인한 뒤 Vercel 배포를 시도했다.
@@ -164,28 +164,30 @@ Go 서버
 변경한 구조는 다음과 같다.
 
 ```text
-사용자
+사용자 브라우저
   ↓
-웹 브라우저
-  ↓
-Vercel API
+Go API
   ↓
 API Key 검증 및 업로드 토큰 발급
+  ↓
+브라우저에서 Vercel Blob으로 직접 업로드
   ↓
 Vercel Blob
   ↓
 공유 및 다운로드 링크 생성
 ```
 
-브라우저가 Vercel Blob에 직접 파일을 업로드할 수 있도록 구성했다.
+이 구조에서는 Go 서버가 파일 자체를 전달받아 저장하는 대신, 업로드 권한을 검증하고 클라이언트 업로드에 필요한 토큰을 발급한다.
 
-이 과정에서 `@vercel/blob` 패키지를 사용했다.
+이후 브라우저가 Vercel Blob에 직접 파일을 업로드한다.
+
+이 과정에서 JavaScript 패키지인 `@vercel/blob/client`를 사용했다.
 
 ```powershell
 npm install @vercel/blob
 ```
 
-이후 `api/upload.mjs`에서 업로드 토큰 발급과 인증을 처리하도록 구성했다.
+이 패키지는 브라우저에서 Vercel Blob 업로드 기능을 사용하기 위한 클라이언트 라이브러리다. 패키지를 설치하고 번들링하는 과정에는 Node.js와 npm을 사용하지만, 실제 업로드 인증 API는 Go로 처리한다.
 
 ### 또 다른 문제: Vercel 요청 크기 제한
 
@@ -203,7 +205,15 @@ Vercel에서 일반적인 함수 요청 본문에는 4.5MB 제한이 있기 때�
 
 파일 업로드를 누구나 자유롭게 요청할 수 있도록 두는 대신, 공용 API Key를 입력해야 업로드할 수 있도록 구성했다.
 
-다만 다운로드는 별도의 인증 없이 공유 링크를 가진 사람이 접근할 수 있도록 유지했다.
+다운로드는 별도의 인증 없이 공유 링크를 가진 사람이 접근할 수 있도록 유지했다.
+
+### Go 기반 API Key 검증
+
+최종 구현에서는 Node.js의 인증 함수를 사용하는 대신 Go 백엔드에서 API Key를 검증하도록 구성했다.
+
+Go의 `crypto/subtle` 패키지를 이용하면 문자열 비교 과정에서 시간 차이에 따른 정보 노출을 줄이는 상수 시간 비교를 사용할 수 있다.
+
+이렇게 인증 처리도 Go 백엔드에서 담당하도록 구성했다.
 
 ### 환경변수 관리
 
@@ -219,33 +229,12 @@ Production, Preview, Development 환경에 각각 설정했다.
 
 또한 `.env*`, `upload-key.txt`, `.vercel`, `node_modules/` 등을 `.gitignore`에 추가해 인증 정보와 불필요한 파일이 GitHub에 올라가지 않도록 했다.
 
-### API Key 비교
-
-인증 키를 비교할 때는 Node.js의 `timingSafeEqual`을 사용했다.
-
-```javascript
-import { timingSafeEqual } from "node:crypto";
-
-function isValidApiKey(inputKey, savedKey) {
-    if (!inputKey || !savedKey) return false;
-
-    const input = Buffer.from(inputKey);
-    const saved = Buffer.from(savedKey);
-
-    if (input.length !== saved.length) return false;
-
-    return timingSafeEqual(input, saved);
-}
-```
-
-이를 통해 일반적인 문자열 비교 대신 일정한 시간 특성을 갖는 비교 방식을 사용했다.
-
 ### 파일 크기 제한
 
 최대 파일 크기는 10MB로 설정했다.
 
-```javascript
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+```go
+const MAX_FILE_SIZE = 10 * 1024 * 1024
 ```
 
 Vercel Blob 업로드 토큰 발급 옵션에도 제한을 적용했다.
@@ -257,6 +246,8 @@ return {
     addRandomSuffix: true,
 };
 ```
+
+위 코드는 브라우저 업로드에 사용하는 Blob 클라이언트 옵션의 예시다. 실제 토큰 발급과 권한 검증은 Go API에서 처리한다.
 
 ### 허용 파일 형식
 
@@ -283,7 +274,7 @@ const allowedContentTypes = [
 ];
 ```
 
-브라우저에서 먼저 파일을 검사하고, 서버에서도 업로드 토큰 발급 전에 확장자를 검사하도록 구성했다.
+브라우저에서 먼저 파일을 검사하고, Go 서버에서도 업로드 토큰 발급 전에 확장자와 요청 정보를 검사하도록 구성했다.
 
 ---
 
@@ -305,6 +296,8 @@ const allowedContentTypes = [
 
 사용자가 파일을 선택하면 JavaScript에서 파일 정보를 검사하고, 업로드가 시작되면 진행률을 표시하도록 했다.
 
+실제 업로드 과정에서는 JavaScript 클라이언트 라이브러리를 통해 Go API에 업로드 권한을 요청하고, 발급받은 토큰을 사용해 Vercel Blob으로 파일을 직접 전송한다.
+
 또한 업로드 API Key를 입력하는 필드를 추가했다.
 
 업로드가 완료되면 입력했던 키를 화면에서 비우도록 처리했다.
@@ -316,11 +309,14 @@ Vercel Blob 클라이언트 패키지를 브라우저에서 사용할 수 있도
 ```powershell
 npx esbuild .\web\static\app-entry.js `
   --bundle `
+  --platform=browser `
   --format=iife `
   --outfile=.\web\static\app.js
 ```
 
 여기서 `app-entry.js`는 원본 소스 코드이고, `app.js`는 브라우저에서 사용할 수 있도록 번들링한 파일이다.
+
+이 과정에서 Node.js는 빌드 도구를 실행하는 개발 환경의 도구로 사용되며, 최종 서비스의 업로드 인증 백엔드로 실행되는 것은 아니다.
 
 ---
 
@@ -351,6 +347,8 @@ Vercel 환경변수를 로컬로 가져오기 위해 `vercel env pull`도 실행
 ### ② Vercel API가 응답하지 않는 문제
 
 처음에는 `/api/upload`에 요청했을 때 응답이 제대로 돌아오지 않는 문제가 있었다.
+
+최종적으로는 Go 기반 업로드 API인 `/api/upload-go`를 사용하도록 변경했다.
 
 API 함수의 요청 처리 방식을 수정한 뒤 다시 배포했고, 이후 GET 요청에서 다음 응답을 확인했다.
 
@@ -391,7 +389,7 @@ Blob 클라이언트가 사용하는 이벤트 형식에 맞춰 요청을 만들
 }
 ```
 
-이 요청을 통해 서버의 토큰 발급 과정을 직접 테스트할 수 있었다.
+이 요청을 통해 Go 서버의 토큰 발급 과정을 직접 테스트할 수 있었다.
 
 ### ④ PowerShell에서 JSON 전달이 제대로 되지 않는 문제
 
@@ -416,7 +414,7 @@ Expected property name or '}' in JSON
 이후 다음과 같이 요청했다.
 
 ```powershell
-vercel curl https://safesharing-deeo3ugbn-soar-icarus.vercel.app/api/upload `
+vercel curl https://safesharing-deeo3ugbn-soar-icarus.vercel.app/api/upload-go `
     -X POST `
     -H "Content-Type: application/json" `
     -d "@test-request.json"
@@ -430,7 +428,7 @@ UTF-8 BOM 없이 파일을 저장하고 JSON을 전달하자 파싱 오류가 �
 
 ```json
 {
-    "error": "Invalid API Key"
+  "error": "Invalid API Key"
 }
 ```
 
@@ -449,7 +447,7 @@ Preview 배포를 진행했을 때 Vercel의 Deployment Protection이 활성화�
 이때 Vercel CLI의 `vercel curl`을 활용했다.
 
 ```powershell
-vercel curl https://safesharing-deeo3ugbn-soar-icarus.vercel.app/api/upload
+vercel curl https://safesharing-deeo3ugbn-soar-icarus.vercel.app/api/upload-go
 ```
 
 이 명령어는 프로젝트에 설정된 Deployment Protection 우회 정보를 사용해 테스트 요청을 보낼 수 있었다.
@@ -577,6 +575,7 @@ Ready
 4. 브라우저에서 검증하는 것만으로는 충분하지 않으며 서버 측 검증도 필요하다.
 5. API를 테스트할 때 요청 형식과 인증 상태를 정확하게 구분해야 한다.
 6. GitHub에 코드를 올릴 때 실제 사용자 파일과 인증 정보가 포함되지 않도록 주의해야 한다.
+7. 백엔드의 인증과 권한 처리는 Go에서 담당하고, 프론트엔드의 파일 선택과 업로드 요청은 JavaScript로 처리하는 역할 분리가 중요하다는 것을 배웠다.
 
 오류가 발생했을 때 무작정 코드를 수정하기보다 응답 메시지를 읽고, 어느 단계에서 문제가 발생했는지 하나씩 확인하는 과정도 중요했다.
 
@@ -586,7 +585,7 @@ Ready
 
 현재 SafeShare는 파일 업로드, 공유 링크 생성, 다운로드, 업로드 인증 기능을 갖춘 첫 번째 배포 버전이다.
 
-앞으로는 다음 기능을 추가하거나 개선할 계획이다.
+향후 개선할 수 있는 항목은 다음과 같다.
 
 - 업로드 파일 자동 만료 및 삭제
 - 업로드 횟수 제한 및 요청 제한
@@ -596,6 +595,6 @@ Ready
 - 실제 서버 측 파일 크기 및 MIME 타입 차단 테스트
 - 사용자별 파일 관리 기능
 
-이번 프로젝트는 Go를 활용한 백엔드 개발에서 시작해 JavaScript와 외부 스토리지 서비스를 연동하고 실제 웹 서비스로 배포하는 과정까지 경험했다는 점에서 의미가 있었다.
+이번 프로젝트는 Go를 활용한 백엔드 개발에서 시작해 JavaScript 기반 프론트엔드와 외부 스토리지 서비스를 연동하고 실제 웹 서비스로 배포하는 과정까지 경험했다는 점에서 의미가 있었다.
 
 단순히 기능을 구현하는 것에서 끝나지 않고, 실제 서비스 환경에서 발생하는 문제를 해결하며 개발 경험을 넓힐 수 있었다.
