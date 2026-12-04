@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "SafeShare - Go로 파일 공유 서비스를 만들고 배포하기"
-date: 2026-12-04 01:30:00 +0900
+date: 2026-12-03 01:30:00 +0900
 categories: [개발]
 tags: [Go, SafeShare, Vercel, Vercel Blob, JavaScript, 웹 개발, 파일 업로드, 배포]
 ---
