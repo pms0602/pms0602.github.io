@@ -6,6 +6,8 @@ categories: [개발]
 tags: [Go, SafeShare, Vercel, Vercel Blob, JavaScript, 웹 개발, 파일 업로드, 배포]
 ---
 
+# Golang Upload
+
 ## 1. 프로젝트 소개
 
 이번 프로젝트에서는 Go를 활용해 파일 업로드 및 공유 서비스를 개발했다.
