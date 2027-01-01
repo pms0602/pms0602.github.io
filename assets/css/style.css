@@ -493,14 +493,14 @@ button, input { font-size: inherit; }
 
 .profile-sub {
   color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   font-size: 0.72em;
   font-weight: 400;
-  opacity: 0.78;
 }
 
 .profile-sub strong {
-  color: inherit;
-  font-weight: 600;
+  color: var(--text);
+  font-weight: 700;
 }
 
 .profile-info p {
