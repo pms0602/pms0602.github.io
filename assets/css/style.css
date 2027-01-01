@@ -499,8 +499,8 @@ button, input { font-size: inherit; }
 }
 
 .profile-sub strong {
-  color: var(--text);
-  font-weight: 700;
+  color: var(--text-soft);
+  font-weight: 600;
 }
 
 .profile-info p {
